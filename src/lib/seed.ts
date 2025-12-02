@@ -16,13 +16,17 @@ export const ensureDefaultAdmin = async () => {
 
   const existing = await UserModel.findOne({ email });
   if (existing) {
-    if (existing.isInitialPassword) {
-      const matches = await bcrypt.compare(password, existing.password);
-      if (!matches) {
-        existing.password = hashed;
-        existing.lastPasswordChange = new Date();
-        await existing.save();
+    // Always sync password if it's the default admin email and password doesn't match
+    const matches = await bcrypt.compare(password, existing.password);
+    if (!matches) {
+      existing.password = hashed;
+      existing.lastPasswordChange = new Date();
+      // Reset to initial password flag if it was changed
+      if (!existing.isInitialPassword) {
+        existing.isInitialPassword = true;
       }
+      await existing.save();
+      console.log("Default admin password re-synced from environment variable.");
     }
     return;
   }
@@ -35,5 +39,6 @@ export const ensureDefaultAdmin = async () => {
     lastPasswordChange: new Date(),
     isInitialPassword: true,
   });
+  console.log("Default admin user created.");
 };
 
